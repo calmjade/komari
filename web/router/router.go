@@ -129,6 +129,14 @@ func registerAdminRoutes(r *gin.Engine) {
 		sub.POST("/quota", api.RequireScope(rpc.ScopeSystemWrite), admin.UpdateSubscriptionQuota)
 	}
 
+	// 离线下载服务内网反代（统一复用 Komari 管理员鉴权）
+	dl := g.Group("/downloader")
+	{
+		dl.GET("/*filepath", api.RequireScope(rpc.ScopeSystemRead), admin.ProxyDownloader)
+		dl.POST("/*filepath", api.RequireScope(rpc.ScopeSystemWrite), admin.ProxyDownloader)
+		dl.DELETE("/*filepath", api.RequireScope(rpc.ScopeSystemWrite), admin.ProxyDownloader)
+	}
+
 	// theme 的安装流程通过统一的分片上传接口；其余主题接口保留 REST handler。
 	theme := g.Group("/theme")
 	{
