@@ -1,0 +1,32 @@
+FROM golang:1.25-alpine AS builder
+
+RUN apk add --no-cache gcc musl-dev
+
+WORKDIR /src
+
+COPY go.mod go.sum ./
+RUN go mod download
+
+COPY . .
+
+ARG VERSION_HASH=custom
+RUN CGO_ENABLED=1 GOMAXPROCS=1 go build -p 1 -trimpath \
+    -tags "nomsgpack sqlite_omit_load_extension" \
+    -ldflags="-s -w -X github.com/komari-monitor/komari/utils.CurrentVersion=custom -X github.com/komari-monitor/komari/utils.VersionHash=${VERSION_HASH}" \
+    -o /komari .
+
+FROM alpine:3.21
+
+WORKDIR /app
+
+RUN apk add --no-cache ca-certificates curl tzdata
+
+COPY --from=builder --chmod=755 /komari /app/komari
+
+ENV GIN_MODE=release
+ENV KOMARI_LISTEN=0.0.0.0:25774
+ENV GODEBUG=disablethp=1
+
+EXPOSE 25774
+
+CMD ["/app/komari", "server"]

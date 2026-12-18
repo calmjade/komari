@@ -58,6 +58,10 @@ func registerPublicRoutes(r *gin.Engine) {
 	// 非 JSON-RPC，保留为 WS handler。
 	r.GET("/api/clients", api.GetClients)
 
+	// 自用节点订阅端点（带随机长 Token 校验）。
+	r.GET("/sub/:token", public_api.ServeSubscription)
+	r.GET("/sub/:token/clash.yaml", public_api.ServeSubscription)
+
 	// JSON 接口 -> RPC2。
 	r.GET("/api/me", jsonRpc.Bind("public:getMe", jsonRpc.WithRaw()))
 	r.GET("/api/nodes", jsonRpc.Bind("public:getNodesInformation"))
@@ -116,6 +120,14 @@ func registerAdminRoutes(r *gin.Engine) {
 	g.POST("/update/user", api.RequireScope(rpc.ScopeSystemWrite), admin.UpdateUser)
 	g.PUT("/update/favicon", api.RequireScope(rpc.ScopeSystemWrite), admin.UploadFavicon)
 	g.POST("/update/favicon", api.RequireScope(rpc.ScopeSystemWrite), admin.DeleteFavicon)
+
+	// 节点订阅管理接口
+	sub := g.Group("/subscription")
+	{
+		sub.GET("", api.RequireScope(rpc.ScopeSystemRead), admin.GetSubscription)
+		sub.POST("/reset", api.RequireScope(rpc.ScopeSystemWrite), admin.ResetSubscription)
+		sub.POST("/quota", api.RequireScope(rpc.ScopeSystemWrite), admin.UpdateSubscriptionQuota)
+	}
 
 	// theme 的安装流程通过统一的分片上传接口；其余主题接口保留 REST handler。
 	theme := g.Group("/theme")
